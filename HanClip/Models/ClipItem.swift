@@ -484,13 +484,6 @@ private extension UIImage {
     }
 }
 
-/// Stored audio evidence of one protected golf stroke. Kept only so saved projects round-trip.
-struct ClipProtectedAction: Codable, Equatable, Sendable {
-    let time: Double
-    let isLoud: Bool
-    let isSharpTransient: Bool
-}
-
 struct ClipItem: Identifiable {
     let id: UUID
     let source: ClipSource
@@ -510,7 +503,7 @@ struct ClipItem: Identifiable {
     var audioAvailability: ClipAudioAvailability
     var highlightSource: ClipHighlightSource
     var protectedActions: [ClipProtectedAction]
-    /// Stored flag for a range kept whole around protected golf strokes; only round-tripped here.
+    /// Range kept whole around protected golf strokes; automatic duration changes skip it.
     var isProtectedActionSegment: Bool
     var videoSegmentMode: VideoSegmentMode
     var isVideoSegmentParent: Bool
@@ -737,6 +730,7 @@ enum VideoClipSegmenter {
                 audioPeakTimes: rankedPeaks,
                 audioAvailability: analysis?.audioAvailability ?? .unknown,
                 highlightSource: analysis?.highlightSource ?? .audio,
+                protectedActions: analysis?.protectedActions ?? [],
                 videoSegmentMode: segmentCount > 1 ? .multiple : .single,
                 sourcePixelSize: sourcePixelSize
             )
