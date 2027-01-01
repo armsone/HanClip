@@ -2143,7 +2143,7 @@ struct PhotoPicker: UIViewControllerRepresentable {
             errorMessageLabel.translatesAutoresizingMaskIntoConstraints = false
 
             retryButton.setTitle("다시 시도", for: .normal)
-            retryButton.setTitleColor(.white, for: .normal)
+            retryButton.setTitleColor(UIColor(HanClipTheme.onPrimary), for: .normal)
             retryButton.titleLabel?.font = .systemFont(ofSize: 14, weight: .bold)
             retryButton.backgroundColor = HanClipTheme.primaryUIColor
             retryButton.layer.cornerRadius = 14

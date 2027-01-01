@@ -2691,11 +2691,11 @@ final class EditorViewModel: ObservableObject {
         let captionTextColor = Self.endingInfoUIColor(
             hexString: settings.textColorHex
         )
-            ?? HanClipTheme.primaryUIColor
+            ?? HanClipTheme.outputPrimaryUIColor
         let captionShadowColor = Self.endingInfoUIColor(
             hexString: settings.shadowColorHex
         )
-            ?? HanClipTheme.secondaryUIColor
+            ?? HanClipTheme.outputSecondaryUIColor
         let backgroundColors: [UIColor]
         let panelColor: UIColor
         let textColor: UIColor
@@ -2709,7 +2709,7 @@ final class EditorViewModel: ObservableObject {
                 UIColor.black.withAlphaComponent(0.56),
                 captionShadowColor.withAlphaComponent(0.48)
             ]
-            panelColor = UIColor(HanClipTheme.background)
+            panelColor = HanClipTheme.outputBackgroundUIColor
                 .withAlphaComponent(0.38)
             textColor = captionTextColor
             accentColor = captionTextColor

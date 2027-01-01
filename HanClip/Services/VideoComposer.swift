@@ -1912,7 +1912,7 @@ final class VideoComposer {
         let font = UIFont.systemFont(ofSize: fontSize, weight: .semibold)
         let shadowOpacity = settings.copyrightShadowOpacity
         let shadowColor = UIColor(hexString: settings.copyrightShadowColorHex)
-            ?? HanClipTheme.secondaryUIColor
+            ?? HanClipTheme.outputSecondaryUIColor
         let effectiveShadowColor = shadowColor.withAlphaComponent(
             shadowOpacity
         )
@@ -1923,7 +1923,7 @@ final class VideoComposer {
         )
         let textColor = UIColor(
             hexString: settings.copyrightTextColorHex
-        ) ?? HanClipTheme.primaryUIColor
+        ) ?? HanClipTheme.outputPrimaryUIColor
         let textOutlineColor = shadowColor.withAlphaComponent(
             0.5 * shadowOpacity
         )
@@ -1989,7 +1989,7 @@ final class VideoComposer {
         let font = UIFont.systemFont(ofSize: fontSize, weight: .semibold)
         let shadowOpacity = settings.copyrightShadowOpacity
         let shadowColor = UIColor(hexString: settings.copyrightShadowColorHex)
-            ?? HanClipTheme.secondaryUIColor
+            ?? HanClipTheme.outputSecondaryUIColor
         let effectiveShadowColor = shadowColor.withAlphaComponent(
             shadowOpacity
         )
@@ -2060,7 +2060,7 @@ final class VideoComposer {
                     .font: font,
                     .foregroundColor:
                         UIColor(hexString: settings.copyrightTextColorHex)
-                        ?? HanClipTheme.primaryUIColor,
+                        ?? HanClipTheme.outputPrimaryUIColor,
                     .shadow: shadow as Any,
                     .strokeColor: shadowColor.withAlphaComponent(0.5),
                     .strokeWidth: -0.3
@@ -2186,7 +2186,7 @@ final class VideoComposer {
                     Self.drawImageAspectFit(logo, in: markRect)
                 }
             } else {
-                HanClipTheme.primaryUIColor.setFill()
+                HanClipTheme.outputPrimaryUIColor.setFill()
                 UIBezierPath(
                     roundedRect: rect.insetBy(dx: 2 * scale, dy: 2 * scale),
                     cornerRadius: 5 * scale

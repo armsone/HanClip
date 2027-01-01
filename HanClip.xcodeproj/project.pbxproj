@@ -21,6 +21,8 @@
 		10000000000000000000000C /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000C /* ShareViewController.swift */; };
 		10000000000000000000000D /* SharedImportRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000A /* SharedImportRecord.swift */; };
 		10000000000000000000000E /* SharedInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000B /* SharedInbox.swift */; };
+		10000000000000000000A001 /* HanClipThemePalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000A001 /* HanClipThemePalette.swift */; };
+		10000000000000000000A002 /* HanClipThemePalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000A001 /* HanClipThemePalette.swift */; };
 		10000000000000000000000F /* HanClipShare.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000E /* HanClipShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		100000000000000000000010 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000013 /* Assets.xcassets */; };
 		100000000000000000000011 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000013 /* Assets.xcassets */; };
@@ -131,6 +133,7 @@
 		200000000000000000000009 /* EditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorView.swift; sourceTree = "<group>"; };
 		20000000000000000000000A /* SharedImportRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedImportRecord.swift; sourceTree = "<group>"; };
 		20000000000000000000000B /* SharedInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedInbox.swift; sourceTree = "<group>"; };
+		20000000000000000000A001 /* HanClipThemePalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HanClipThemePalette.swift; sourceTree = "<group>"; };
 		20000000000000000000000C /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		20000000000000000000000D /* HanClip.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HanClip.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		20000000000000000000000E /* HanClipShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HanClipShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -317,6 +320,7 @@
 			children = (
 				20000000000000000000000A /* SharedImportRecord.swift */,
 				20000000000000000000000B /* SharedInbox.swift */,
+				20000000000000000000A001 /* HanClipThemePalette.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -635,6 +639,7 @@
 				2A0000000000000000000001 /* HanClipFullscreenVideoPlayer.swift in Sources */,
 				10000000000000000000000A /* SharedImportRecord.swift in Sources */,
 				10000000000000000000000B /* SharedInbox.swift in Sources */,
+				10000000000000000000A001 /* HanClipThemePalette.swift in Sources */,
 				110000000000000000000001 /* ProjectStore.swift in Sources */,
 				110000000000000000000002 /* AudioAnalysisService.swift in Sources */,
 				150000000000000000000001 /* AudioImpactClassifier.swift in Sources */,
@@ -654,6 +659,7 @@
 				10000000000000000000000C /* ShareViewController.swift in Sources */,
 				10000000000000000000000D /* SharedImportRecord.swift in Sources */,
 				10000000000000000000000E /* SharedInbox.swift in Sources */,
+				10000000000000000000A002 /* HanClipThemePalette.swift in Sources */,
 				2E0000000000000000000011 /* PhotoPickerViewController.swift in Sources */,
 				2E0000000000000000000012 /* ImageQualityAnalyzer.swift in Sources */,
 				2E0000000000000000000013 /* ImageTopNSelector.swift in Sources */,
@@ -809,7 +815,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = HanClip/HanClip.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 202612090938;
+				CURRENT_PROJECT_VERSION = 202701011635;
 				DEVELOPMENT_TEAM = T7B4EPLHPK;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = HanClip/Info.plist;
@@ -818,7 +824,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.6.0;
+				MARKETING_VERSION = 2.6.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.intosharp.hanclip;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -836,7 +842,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = HanClip/HanClip.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 202612090938;
+				CURRENT_PROJECT_VERSION = 202701011635;
 				DEVELOPMENT_TEAM = T7B4EPLHPK;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = HanClip/Info.plist;
@@ -845,7 +851,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.6.0;
+				MARKETING_VERSION = 2.6.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.intosharp.hanclip;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -863,7 +869,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = HanClipShare/HanClipShare.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 202612090938;
+				CURRENT_PROJECT_VERSION = 202701011635;
 				DEVELOPMENT_TEAM = T7B4EPLHPK;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = HanClipShare/Info.plist;
@@ -872,7 +878,7 @@
 					"$(inherited)",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.6.0;
+				MARKETING_VERSION = 2.6.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.intosharp.hanclip.share;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -890,8 +896,8 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = HanClipShare/HanClipShare.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 202612090938;
-				MARKETING_VERSION = 2.6.0;
+				CURRENT_PROJECT_VERSION = 202701011635;
+				MARKETING_VERSION = 2.6.2;
 				DEVELOPMENT_TEAM = T7B4EPLHPK;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = HanClipShare/Info.plist;
@@ -916,7 +922,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 202612090938;
+				CURRENT_PROJECT_VERSION = 202701011635;
 				DEVELOPMENT_TEAM = T7B4EPLHPK;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = HanClipWidget/Info.plist;
@@ -925,7 +931,7 @@
 					"$(inherited)",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.6.0;
+				MARKETING_VERSION = 2.6.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.intosharp.hanclip.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -942,7 +948,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 202612090938;
+				CURRENT_PROJECT_VERSION = 202701011635;
 				DEVELOPMENT_TEAM = T7B4EPLHPK;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = HanClipWidget/Info.plist;
@@ -951,7 +957,7 @@
 					"$(inherited)",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.6.0;
+				MARKETING_VERSION = 2.6.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.intosharp.hanclip.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

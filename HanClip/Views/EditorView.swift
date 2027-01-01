@@ -135,7 +135,6 @@ struct EditorView: View {
     @State private var isAutoAdvancingPreview = false
     @State private var isLoopingPreviewAutoAdvance = false
     @State private var draggedClipID: UUID?
-    @State private var draggedCustomThemeMode: HanClipThemeMode?
     @State private var isDeleteDropTargeted = false
     @State private var isSharedInboxBannerDismissed = false
     @State private var bulkLivePhotoMode = LivePhotoMode.motion
@@ -175,8 +174,6 @@ struct EditorView: View {
     private let aspectRatioPickerAnimation = Animation.snappy
     @AppStorage("hanClipThemeMode") private var themeModeRaw =
         HanClipThemeMode.automatic.rawValue
-    @AppStorage("hanClipCustomThemeOrder") private var customThemeOrderRaw =
-        "blossomGlow,grayscalePlay,pixelPop"
     @AppStorage(WatermarkSettings.logoEnabledStorageKey)
     private var logoWatermarkEnabled = WatermarkSettings.defaultIsEnabled
     @AppStorage(WatermarkSettings.enabledStorageKey)
@@ -231,6 +228,9 @@ struct EditorView: View {
     @EnvironmentObject private var purchaseManager:
         CopyrightPurchaseManager
     @Environment(\.scenePhase) private var scenePhase
+    // 기기의 밝은/어두운 모드가 바뀌면 화면을 다시 계산한다.
+    @ObservedObject private var systemAppearance =
+        HanClipSystemAppearanceObserver.shared
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AppStorage("hanClipSleepPreventionMode") private var sleepPreventionModeRaw =
@@ -248,28 +248,7 @@ struct EditorView: View {
     }
 
     private var themeMode: HanClipThemeMode {
-        if themeModeRaw == "readableComfort" {
-            return .light
-        }
-        if themeModeRaw == "rosyBrown" || themeModeRaw == "electricCobalt" {
-            return .automatic
-        }
-        return HanClipThemeMode(rawValue: themeModeRaw) ?? .automatic
-    }
-
-    private var orderedCustomThemeModes: [HanClipThemeMode] {
-        let savedModes = customThemeOrderRaw
-            .split(separator: ",")
-            .compactMap { HanClipThemeMode(rawValue: String($0)) }
-            .filter { HanClipThemeMode.customModes.contains($0) }
-        let missingModes = HanClipThemeMode.customModes.filter {
-            !savedModes.contains($0)
-        }
-        return savedModes + missingModes
-    }
-
-    private var visibleThemeModes: [HanClipThemeMode] {
-        HanClipThemeMode.baseModes + orderedCustomThemeModes
+        HanClipThemeMode.resolvedMode(from: themeModeRaw)
     }
 
     private var isSharedInboxBannerVisible: Bool {
@@ -396,7 +375,7 @@ struct EditorView: View {
                 if let themeNotice {
                     Text(themeNotice)
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(HanClipTheme.onPrimary)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
                         .background(HanClipTheme.primary, in: Capsule())
@@ -422,7 +401,7 @@ struct EditorView: View {
                 if let segmentResetNotice {
                     Text(segmentResetNotice)
                         .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(HanClipTheme.onPrimary)
                         .padding(.horizontal, 22)
                         .padding(.vertical, 12)
                         .background(HanClipTheme.primary, in: Capsule())
@@ -534,7 +513,7 @@ struct EditorView: View {
                 model.removeExcessAiShotProjects()
             }
         }
-        .preferredColorScheme(themeMode.colorScheme)
+        .background(HanClipWindowAppearance(style: themeMode.windowStyle))
         .overlay {
             GeometryReader { proxy in
                 if showResetConfirmation || showHeaderExitConfirmation || showThemeSelection {
@@ -630,7 +609,7 @@ struct EditorView: View {
                                 if #available(iOS 26.0, *) {
                                     floatingCancelIcon
                                         .background(
-                                            Color.white.opacity(0.78),
+                                            HanClipTheme.panelFill.opacity(0.78),
                                             in: Circle()
                                         )
                                         .glassEffect(
@@ -649,7 +628,7 @@ struct EditorView: View {
                                 } else {
                                     floatingCancelIcon
                                         .background(
-                                            Color.white.opacity(0.88),
+                                            HanClipTheme.panelFill.opacity(0.88),
                                             in: Circle()
                                         )
                                         .background(.ultraThinMaterial, in: Circle())
@@ -1321,7 +1300,7 @@ struct EditorView: View {
             }
             .contentShape(Rectangle())
             .gesture(
-                LongPressGesture(minimumDuration: 0.6)
+                LongPressGesture(minimumDuration: 0.5)
                     .exclusively(before: TapGesture())
                     .onEnded { result in
                         switch result {
@@ -1338,9 +1317,19 @@ struct EditorView: View {
             )
             .accessibilityElement(children: .combine)
             .accessibilityLabel("HanClip")
+            .accessibilityValue("병기스타일 테마 \(themeMode.displayName)")
+            .accessibilityAddTraits(.isButton)
             .accessibilityHint(
                 "첫 화면에서 누르면 테마가 바뀌고, 길게 누르면 테마 선택창을 엽니다."
             )
+            .accessibilityAction {
+                handleLogoTap()
+            }
+            .accessibilityAction(named: "테마 선택창 열기") {
+                withAnimation(.snappy) {
+                    showThemeSelection = true
+                }
+            }
 
             Spacer()
 
@@ -1759,7 +1748,7 @@ struct EditorView: View {
                             design: .monospaced
                         )
                     )
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HanClipTheme.onPrimary)
                     .frame(width: 18, height: 18)
                     .background(
                         HanClipTheme.primary.opacity(
@@ -1873,7 +1862,7 @@ struct EditorView: View {
                         title: "새 영화 제작",
                         systemImage: "film.fill",
                         isPrimary: true,
-                        accent: Color.white
+                        accent: HanClipTheme.onPrimary
                     )
                 }
                 .buttonStyle(.plain)
@@ -1887,7 +1876,7 @@ struct EditorView: View {
                         title: "영화에 추가",
                         systemImage: "folder.badge.plus",
                         isPrimary: false,
-                        accent: Color.white.opacity(0.88)
+                        accent: HanClipTheme.onPrimary.opacity(0.88)
                     )
                 }
                 .buttonStyle(.plain)
@@ -1906,7 +1895,7 @@ struct EditorView: View {
                         title: "비우기",
                         systemImage: "trash.fill",
                         isPrimary: false,
-                        accent: Color.white.opacity(0.82)
+                        accent: HanClipTheme.onPrimary.opacity(0.82)
                     )
                 }
                 .buttonStyle(.plain)
@@ -1928,7 +1917,7 @@ struct EditorView: View {
             .buttonStyle(.plain)
             .foregroundStyle(HanClipTheme.primaryText)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(HanClipTheme.onPrimary)
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
@@ -2011,7 +2000,7 @@ struct EditorView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 10)
-        .foregroundStyle(.white)
+        .foregroundStyle(HanClipTheme.onPrimary)
         .frame(maxWidth: .infinity)
         .frame(height: 96)
         .background(
@@ -2357,7 +2346,7 @@ struct EditorView: View {
             } label: {
                 Text("초기화")
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HanClipTheme.onPrimary)
                     .frame(width: 66, height: 34)
                     .background(HanClipTheme.primary, in: Capsule())
             }
@@ -2396,7 +2385,7 @@ struct EditorView: View {
                 if #available(iOS 26.0, *) {
                     floatingCancelIcon
                         .background(
-                            Color.white.opacity(0.78),
+                            HanClipTheme.panelFill.opacity(0.78),
                             in: Circle()
                         )
                         .glassEffect(
@@ -2415,7 +2404,7 @@ struct EditorView: View {
                 } else {
                     floatingCancelIcon
                         .background(
-                            Color.white.opacity(0.88),
+                            HanClipTheme.panelFill.opacity(0.88),
                             in: Circle()
                         )
                         .background(.ultraThinMaterial, in: Circle())
@@ -2545,7 +2534,7 @@ struct EditorView: View {
                 if #available(iOS 26.0, *) {
                     floatingCancelIcon
                         .background(
-                            Color.white.opacity(0.78),
+                            HanClipTheme.panelFill.opacity(0.78),
                             in: Circle()
                         )
                         .glassEffect(
@@ -2564,7 +2553,7 @@ struct EditorView: View {
                 } else {
                     floatingCancelIcon
                         .background(
-                            Color.white.opacity(0.88),
+                            HanClipTheme.panelFill.opacity(0.88),
                             in: Circle()
                         )
                         .background(.ultraThinMaterial, in: Circle())
@@ -2695,7 +2684,7 @@ struct EditorView: View {
         .font(.system(size: 14, weight: .bold))
         .foregroundStyle(
             isPrimary
-                ? .white
+                ? HanClipTheme.onPrimary
                 : HanClipTheme.primary.opacity(0.96)
         )
         .frame(maxWidth: .infinity)
@@ -2736,7 +2725,7 @@ struct EditorView: View {
         } else {
             LinearGradient(
                 colors: [
-                    Color.white.opacity(0.86),
+                    HanClipTheme.panelFill,
                     HanClipTheme.background.opacity(0.72)
                 ],
                 startPoint: .topLeading,
@@ -2773,12 +2762,12 @@ struct EditorView: View {
 
             VStack(spacing: -2) {
                 ForEach(
-                    Array(visibleThemeModes.enumerated()),
+                    Array(HanClipThemeMode.allCases.enumerated()),
                     id: \.element.rawValue
                 ) { index, mode in
                     themeSelectionRow(mode)
 
-                    if index != visibleThemeModes.count - 1 {
+                    if index != HanClipThemeMode.allCases.count - 1 {
                         Divider()
                             .padding(.leading, 50)
                     }
@@ -2792,7 +2781,7 @@ struct EditorView: View {
             } label: {
                 Text("확인")
                     .font(HanClipTypography.primaryCTA)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HanClipTheme.onPrimary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 44)
                     .background(
@@ -2938,9 +2927,7 @@ struct EditorView: View {
     }
 
     private func themeSelectionRow(_ mode: HanClipThemeMode) -> some View {
-        let isCustomTheme = HanClipThemeMode.customModes.contains(mode)
-
-        return HStack(spacing: 10) {
+        HStack(spacing: 10) {
             HStack(spacing: 12) {
                 Button {
                     selectTheme(
@@ -2957,6 +2944,8 @@ struct EditorView: View {
                         )
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(HanClipTheme.primary)
+
+                        HanClipThemeIcon(mode: mode)
 
                         Text(mode.displayName)
                             .font(HanClipTypography.rowTitle)
@@ -2983,17 +2972,6 @@ struct EditorView: View {
                             label: "\(mode.displayName) 보조 색상"
                         )
                     }
-                    .contentShape(Rectangle())
-                    .onDrag {
-                        guard isCustomTheme else { return NSItemProvider() }
-                        draggedCustomThemeMode = mode
-                        return NSItemProvider(object: mode.rawValue as NSString)
-                    }
-                    .accessibilityHint(
-                        isCustomTheme
-                            ? "길게 눌러 끌면 테마 순서를 바꿀 수 있습니다."
-                            : "기본 테마는 순서를 바꿀 수 없습니다."
-                    )
                 }
 
             }
@@ -3003,15 +2981,6 @@ struct EditorView: View {
         .padding(.leading, 18)
         .padding(.trailing, 12)
         .contentShape(Rectangle())
-        .onDrop(
-            of: [UTType.text],
-            delegate: ThemeOrderDropDelegate(
-                targetMode: mode,
-                draggedMode: $draggedCustomThemeMode,
-                customThemeOrderRaw: $customThemeOrderRaw,
-                currentOrder: orderedCustomThemeModes
-            )
-        )
         .accessibilityValue(
             themeMode == mode ? "선택됨" : "선택되지 않음"
         )
@@ -3022,9 +2991,9 @@ struct EditorView: View {
         dismissPanel: Bool = true,
         showNotice: Bool = true
     ) {
-        UserDefaults.standard.set(mode.rawValue, forKey: "hanClipThemeMode")
+        HanClipThemeStore.save(mode)
         themeModeRaw = mode.rawValue
-        let notice = "\(mode.displayName)로 변경했습니다."
+        let notice = "\(mode.displayName) 테마로 변경했습니다."
 
         if dismissPanel {
             withAnimation(.snappy) {
@@ -3114,15 +3083,7 @@ struct EditorView: View {
     }
 
     private func selectNextTheme() {
-        let modes = visibleThemeModes
-        guard !modes.isEmpty else { return }
-        let currentIndex = modes.firstIndex(of: themeMode) ?? 0
-        let nextIndex = modes.index(
-            after: currentIndex
-        ) == modes.endIndex
-            ? modes.startIndex
-            : modes.index(after: currentIndex)
-        selectTheme(modes[nextIndex])
+        selectTheme(themeMode.nextQuickMode)
     }
 
     private var emptyState: AnyView {
@@ -4633,7 +4594,7 @@ struct EditorView: View {
 
             Text("\(number)")
                 .font(.system(size: 11, weight: .black, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(HanClipTheme.onPrimary)
                 .frame(width: 24, height: 24)
                 .background(HanClipTheme.primary, in: Circle())
                 .frame(maxWidth: .infinity, maxHeight: .infinity,
@@ -5974,7 +5935,7 @@ struct EditorView: View {
                                             .padding(clipRowInsets(for: childID))
                                             .background(
                                                 HanClipTheme.secondary.opacity(
-                                                    themeMode == .dark ? 0.030 : 0.044
+                                                    themeMode.isDarkAppearance ? 0.030 : 0.044
                                                 )
                                             )
                                             .background(alignment: .leading) {
@@ -6029,22 +5990,22 @@ struct EditorView: View {
     }
 
     private var summaryControlRowFill: Color {
-        HanClipTheme.secondary.opacity(themeMode == .dark ? 0.034 : 0.032)
+        HanClipTheme.secondary.opacity(themeMode.isDarkAppearance ? 0.034 : 0.032)
     }
 
     private func clipRowFill(for clip: ClipItem) -> Color {
         if clip.isVideoSegmentParent || clip.isSimilarPhotoGroupParent {
             return HanClipTheme.secondary.opacity(
-                themeMode == .dark ? 0.052 : 0.074
+                themeMode.isDarkAppearance ? 0.052 : 0.074
             )
         }
         if clip.isVideoSegmentChild || clip.isSimilarPhotoGroupChild {
             return HanClipTheme.secondary.opacity(
-                themeMode == .dark ? 0.030 : 0.044
+                themeMode.isDarkAppearance ? 0.030 : 0.044
             )
         }
         return HanClipTheme.secondary.opacity(
-            themeMode == .dark ? 0.020 : 0.022
+            themeMode.isDarkAppearance ? 0.020 : 0.022
         )
     }
 
@@ -6516,7 +6477,7 @@ struct EditorView: View {
                     } label: {
                         Text("적용")
                             .font(HanClipTypography.metadataEmphasis)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(HanClipTheme.onPrimary)
                             .frame(width: 76, height: 44)
                             .contentShape(Rectangle())
                             .background {
@@ -6714,7 +6675,7 @@ struct EditorView: View {
                 colors: [
                     HanClipTheme.panelFill.opacity(0.82),
                     HanClipTheme.secondary.opacity(0.052),
-                    Color.white.opacity(themeMode == .dark ? 0.015 : 0.10)
+                    Color.white.opacity(themeMode.isDarkAppearance ? 0.015 : 0.10)
                 ],
                 startPoint: .topTrailing,
                 endPoint: .bottomLeading
@@ -7699,7 +7660,7 @@ struct EditorView: View {
             HStack(spacing: 10) {
                 Image(systemName: "xmark")
                     .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HanClipTheme.onPrimary)
                     .frame(width: 52, height: 52)
                     .background(
                         LinearGradient(
@@ -7766,7 +7727,7 @@ struct EditorView: View {
                     }
                     .font(.headline)
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HanClipTheme.onPrimary)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
                     .frame(height: 52)
@@ -8776,7 +8737,7 @@ private struct ImportantInfoSheet: View {
         ("개봉영화", "한클립에서 새로 완성한 영화를 영화 목록 아래에 정사각형 썸네일 5열로 따로 보관합니다. 썸네일을 누르면 전체화면으로 재생하고, 길게 누르면 제목 수정, 공유, 컬렉션에 추가 또는 개봉영화에서 제거할 수 있습니다. 컬렉션에 추가를 누르면 개봉영화를 유지한 채 컬렉션 보관함에도 함께 담습니다. 사진이나 파일에서 직접 가져온 영상은 개봉영화가 아니라 컬렉션에 표시됩니다."),
         ("컬렉션", "사진이나 파일에서 직접 가져온 영화를 포스터 형태로 최대 30개까지 보관합니다. 기기 내 Vision AI가 영상 여러 구간의 얼굴·주목 영역·구도·밝기·대비·선명도를 비교해 가장 좋은 순간을 포스터로 선택합니다. 기존 포스터도 새 AI 기준으로 한 번 자동 재생성합니다. 포스터 롱터치 메뉴의 썸네일 AI 재선택은 전체화면에서 디바이스 AI 후보 8개와 한클립 AI 후보 8개를 좌우로 비교합니다. 모든 후보에는 실제 제목·핀·제작·촬영·위치·재생시간이 적용됩니다. 재생성을 누르면 지금까지 거절한 후보의 프레임 시간과 이미지 특징을 제외하고 다른 느낌의 후보 16개를 다시 찾습니다. 핀이 꽂힌 포스터는 길게 누른 채 다른 핀 포스터로 끌어 놓아 순서를 바꿀 수 있습니다. 컬렉션 선반 아래의 숨김 메뉴에서는 전체 영상을 720p 또는 540p로 일괄 변환하며 이미 해당 해상도 이하인 영상은 유지합니다. 포스터를 누르면 한클립 전용 전체화면 플레이어로 재생하며, 실제 기기 방향에 맞춰 앱 화면 방향 자체와 안전영역을 세로·가로로 함께 전환합니다. 한 손가락을 위로 밀어 시작하면 시스템 볼륨을 조절하며 손을 떼지 않고 아래로 되돌리면 음량이 낮아지고, 아래로 밀어 시작하면 플레이어를 닫습니다. 세로와 가로 모두 핀치로 0.5배부터 4배까지 확대·축소하고 확대 상태에서 한 손가락으로 화면을 이동하며 더블 탭하면 100% 크기로 돌아갑니다."),
         ("한클립 전체화면 플레이어", "컬렉션 재생, 웹에서 찾은 동영상 보기, 완성본 시사회가 함께 사용하는 공통 동영상 플레이어입니다. 실제 기기 방향에 맞춰 앱 화면과 안전영역을 전환하며 가로 화면에서는 화면 맞춤과 채우기를 선택할 수 있습니다. 화면을 한 번 누르면 재생하거나 멈추고, 가로 밀기로 재생 위치를 찾습니다. 위로 밀어 시작하면 손을 떼기 전까지 시스템 볼륨 조절로 유지되어 아래로 되돌릴 때 바로 음량이 낮아지며, 아래로 밀어 시작하면 플레이어를 닫습니다. 핀치로 0.5배부터 4배까지 확대·축소하고 확대 상태에서 화면을 이동하며 더블 탭하면 100% 크기로 돌아갑니다."),
-        ("테마 선택창", "로고를 길게 눌렀을 때 테마를 선택하는 창입니다."),
+        ("테마 선택창", "로고를 길게 눌렀을 때 자동·라이트·나이트·울트론을 선택하는 창입니다. 자동은 기기가 밝은 모드면 라이트, 어두운 모드면 나이트입니다. 로고를 짧게 누르면 라이트, 나이트, 울트론 순으로 바뀝니다."),
         ("첫 화면 이동 팝업", "편집 중 로고를 눌렀을 때 홈 + 저장, 홈으로를 선택하는 창입니다."),
         ("영화 화면", "미디어를 선택한 후 기본 재생 시간, 화면 비율, 클립목록 등을 편집하는 화면입니다."),
         ("영상 시간 필터", "사진 화면의 필터에서 설정한 시간 이상 또는 이하인 영상을 찾는 기능입니다. 시간 필터를 적용하는 동안에는 사진과 라이브포토를 숨기고 영상만 표시합니다. 1분, 3분, 5분, 10분을 빠르게 고르거나 분과 초를 직접 선택할 수 있으며, 필터를 해제하면 이전에 선택했던 미디어 종류가 복원됩니다."),
@@ -8990,13 +8951,7 @@ private struct ImportantInfoSheet: View {
     }
 
     private var selectedThemeMode: HanClipThemeMode {
-        if themeModeRaw == "readableComfort" {
-            return .light
-        }
-        if themeModeRaw == "rosyBrown" || themeModeRaw == "electricCobalt" {
-            return .automatic
-        }
-        return HanClipThemeMode(rawValue: themeModeRaw) ?? .automatic
+        HanClipThemeMode.resolvedMode(from: themeModeRaw)
     }
 
     private var selectedPosition: WatermarkPosition {
@@ -9472,7 +9427,7 @@ private struct ImportantInfoSheet: View {
                     .id(customIconRefreshID)
                     .frame(width: platform == .hanclip ? 42 : 30, height: 30)
             }
-            .foregroundStyle(isSelected ? .white : HanClipTheme.secondary)
+            .foregroundStyle(isSelected ? HanClipTheme.onPrimary : HanClipTheme.secondary)
             .frame(maxWidth: .infinity)
             .frame(height: 50)
             .background(
@@ -10167,7 +10122,7 @@ private struct TextOverlaySettingsSheet: View {
             if let fontPresetResetNotice {
                 Text(fontPresetResetNotice)
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HanClipTheme.onPrimary)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
                     .background(HanClipTheme.primary, in: Capsule())
@@ -10969,7 +10924,7 @@ private struct TextOverlaySettingsSheet: View {
         } label: {
             Text("\(size.title) \(size.pointSize)")
                 .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(isSelected ? .white : HanClipTheme.secondary)
+                .foregroundStyle(isSelected ? HanClipTheme.onPrimary : HanClipTheme.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
                 .frame(maxWidth: .infinity)
@@ -11217,7 +11172,7 @@ private struct TextOverlaySettingsSheet: View {
         } label: {
             Text(spacing.title)
                 .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(isSelected ? .white : HanClipTheme.secondary)
+                .foregroundStyle(isSelected ? HanClipTheme.onPrimary : HanClipTheme.secondary)
                 .frame(maxWidth: .infinity)
                 .frame(height: 32)
                 .background {
@@ -12444,43 +12399,6 @@ private struct EmbeddedFontSizeRow: Identifiable {
     var id: String { fontFamily }
 }
 
-private struct ThemeOrderDropDelegate: DropDelegate {
-    let targetMode: HanClipThemeMode
-    @Binding var draggedMode: HanClipThemeMode?
-    @Binding var customThemeOrderRaw: String
-    let currentOrder: [HanClipThemeMode]
-
-    func dropEntered(info: DropInfo) {
-        guard let draggedMode,
-              draggedMode != targetMode,
-              HanClipThemeMode.customModes.contains(draggedMode),
-              HanClipThemeMode.customModes.contains(targetMode),
-              let fromIndex = currentOrder.firstIndex(of: draggedMode),
-              let toIndex = currentOrder.firstIndex(of: targetMode)
-        else { return }
-
-        var updatedOrder = currentOrder
-        withAnimation(.snappy) {
-            updatedOrder.move(
-                fromOffsets: IndexSet(integer: fromIndex),
-                toOffset: toIndex > fromIndex ? toIndex + 1 : toIndex
-            )
-            customThemeOrderRaw = updatedOrder
-                .map(\.rawValue)
-                .joined(separator: ",")
-        }
-    }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        DropProposal(operation: .move)
-    }
-
-    func performDrop(info: DropInfo) -> Bool {
-        draggedMode = nil
-        return true
-    }
-}
-
 private struct EndingInfoSettingsSheet: View {
     private struct SessionState: Equatable {
         var isEnabled: Bool
@@ -13319,7 +13237,7 @@ private struct InlineStatusSegmentedControl: View {
         Text(title)
             .font(HanClipTypography.caption)
             .foregroundStyle(
-                selected ? .white : HanClipTheme.secondaryText.opacity(0.78)
+                selected ? HanClipTheme.onPrimary : HanClipTheme.secondaryText.opacity(0.78)
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
@@ -13731,7 +13649,7 @@ private struct BackgroundMusicSettingsSheet: View {
         }
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity)
-        .foregroundStyle(isPrimary ? .white : HanClipTheme.primary)
+        .foregroundStyle(isPrimary ? HanClipTheme.onPrimary : HanClipTheme.primary)
     }
 
     private func openPixabayMusic() {
@@ -14492,7 +14410,7 @@ private struct OnlineMusicBrowserView: View {
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(
                 isPrimary
-                    ? Color.white
+                    ? HanClipTheme.onPrimary
                     : HanClipTheme.text.opacity(isEnabled ? 0.68 : 0.26)
             )
             .frame(width: 32, height: 32)
@@ -16023,7 +15941,7 @@ private struct WatermarkModeSegmentedControl: View {
         Text(title)
             .font(.system(size: isCompact ? 10 : 14, weight: .bold))
             .foregroundStyle(
-                isEnabled == value ? .white : HanClipTheme.secondary
+                isEnabled == value ? HanClipTheme.onPrimary : HanClipTheme.secondary
             )
             .frame(maxWidth: .infinity)
             .frame(height: isCompact ? 18 : 32)
@@ -16072,7 +15990,7 @@ private struct WatermarkPlatformSegmentedControl: View {
                     }
                     .foregroundStyle(
                         selection == platform
-                            ? .white
+                            ? HanClipTheme.onPrimary
                             : HanClipTheme.secondary
                     )
                     .frame(maxWidth: .infinity)
@@ -17021,7 +16939,7 @@ private struct QuickMovieDurationPicker: View {
                     )
                         .font(HanClipTypography.primaryCTA)
                         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(HanClipTheme.onPrimary)
                         .lineLimit(2)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 20)
@@ -17193,7 +17111,7 @@ private struct QuickMovieDurationPicker: View {
                 .opacity(0.70)
             }
                 .foregroundStyle(
-                    isSelected ? Color.white : HanClipTheme.primaryText
+                    isSelected ? HanClipTheme.onPrimary : HanClipTheme.primaryText
                 )
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: 58)
@@ -17250,7 +17168,7 @@ private struct QuickMovieDurationPicker: View {
                     .opacity(0.70)
             }
             .foregroundStyle(
-                isSelected ? Color.white : HanClipTheme.primaryText
+                isSelected ? HanClipTheme.onPrimary : HanClipTheme.primaryText
             )
             .frame(maxWidth: .infinity)
             .frame(minHeight: 58)
@@ -17307,7 +17225,7 @@ private struct QuickMovieDurationPicker: View {
                     .opacity(0.70)
             }
             .foregroundStyle(
-                isSelected ? Color.white : HanClipTheme.primaryText
+                isSelected ? HanClipTheme.onPrimary : HanClipTheme.primaryText
             )
             .frame(maxWidth: .infinity)
             .frame(minHeight: 58)
@@ -17661,7 +17579,7 @@ private struct QuickResultEditorView: View {
             } label: {
                 Label("편집 완료", systemImage: "checkmark")
                     .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HanClipTheme.onPrimary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 48)
                     .background(HanClipTheme.primary, in: Capsule())
@@ -17909,7 +17827,7 @@ private struct VideoPreviewView: View {
                     } label: {
                         Label("결과 편집", systemImage: "slider.horizontal.3")
                             .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(HanClipTheme.onPrimary)
                             .frame(maxWidth: .infinity)
                             .frame(height: 50)
                             .background(HanClipTheme.primary, in: Capsule())
@@ -17959,7 +17877,7 @@ private struct VideoPreviewView: View {
                     } label: {
                         Label("개봉하기", systemImage: "square.and.arrow.down")
                             .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(HanClipTheme.onPrimary)
                             .frame(maxWidth: .infinity)
                             .frame(height: 48)
                             .background(
@@ -18021,7 +17939,7 @@ private struct VideoPreviewView: View {
                                 systemImage: "photo.on.rectangle"
                             )
                             .font(.system(size: 17, weight: .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(HanClipTheme.onPrimary)
                             .frame(maxWidth: .infinity)
                             .frame(height: 56)
                             .background(
@@ -18426,7 +18344,7 @@ private struct PersistentVideoProgressBar: View {
                 .rotationEffect(.degrees(isLooping ? loopIconRotation : 0))
                 .foregroundStyle(
                     isLooping
-                        ? Color.white
+                        ? HanClipTheme.onPrimary
                         : HanClipTheme.primary.opacity(0.72)
                 )
                 .frame(width: 32, height: 32)
@@ -18762,7 +18680,7 @@ private struct CalendarMediaPickerView: View {
                 ForEach(weekdays, id: \.self) { weekday in
                     Text(weekday)
                         .font(HanClipTypography.caption)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(HanClipTheme.onPrimary)
                         .frame(maxWidth: .infinity)
                         .frame(height: 30)
                         .background {

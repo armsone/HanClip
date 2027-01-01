@@ -18,8 +18,9 @@ final class PhotoPickerViewController: UIViewController {
         let suggestedFilename: String?
     }
 
-    private let pointColor = UIColor(red: 0, green: 118 / 255, blue: 68 / 255, alpha: 1)
-    private let secondaryColor = UIColor(red: 41 / 255, green: 171 / 255, blue: 135 / 255, alpha: 1)
+    private let themeMode = HanClipThemeStore.sharedSelection
+    private var pointColor: UIColor { themeMode.color(\.accent) }
+    private var secondaryColor: UIColor { themeMode.color(\.muted) }
 
     private let scrollView = UIScrollView()
     private let stack = UIStackView()
@@ -82,7 +83,7 @@ final class PhotoPickerViewController: UIViewController {
     // MARK: - Layout
 
     private func configureView() {
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = themeMode.color(\.background)
 
         titleLabel.text = "한양 사진 고르기"
         titleLabel.font = .systemFont(ofSize: 24, weight: .black)
@@ -90,16 +91,18 @@ final class PhotoPickerViewController: UIViewController {
 
         statusLabel.text = "사진을 불러오는 중입니다."
         statusLabel.font = .systemFont(ofSize: 16, weight: .semibold)
+        statusLabel.textColor = themeMode.color(\.text)
         statusLabel.numberOfLines = 0
 
         explainLabel.text =
             "선명도, 노출, 해상도를 기준으로 한 장치 내 참고 점수이며, " +
             "선택한 원본 사진을 앨범에 정리합니다. 사진을 복사하거나 삭제하지 않습니다."
         explainLabel.font = .systemFont(ofSize: 13, weight: .regular)
-        explainLabel.textColor = .secondaryLabel
+        explainLabel.textColor = secondaryColor
         explainLabel.numberOfLines = 0
 
         countLabel.font = .systemFont(ofSize: 16, weight: .semibold)
+        countLabel.textColor = themeMode.color(\.text)
         countLabel.numberOfLines = 0
         countLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         countStepper.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -122,7 +125,7 @@ final class PhotoPickerViewController: UIViewController {
         configureButton(
             changeCountButton,
             title: "개수 바꾸기",
-            background: secondaryColor.withAlphaComponent(0.55),
+            background: secondaryColor,
             action: #selector(backToCountSelection)
         )
         configureButton(
@@ -195,7 +198,7 @@ final class PhotoPickerViewController: UIViewController {
         var configuration = UIButton.Configuration.filled()
         configuration.title = title
         configuration.baseBackgroundColor = background
-        configuration.baseForegroundColor = .white
+        configuration.baseForegroundColor = themeMode.color(\.onAccent)
         configuration.cornerStyle = .capsule
         button.configuration = configuration
         let height = button.heightAnchor.constraint(equalToConstant: 52)
@@ -449,7 +452,7 @@ final class PhotoPickerViewController: UIViewController {
         for (position, candidate) in selected.enumerated() {
             let imageView = UIImageView()
             imageView.contentMode = .scaleAspectFit
-            imageView.backgroundColor = .secondarySystemBackground
+            imageView.backgroundColor = themeMode.color(\.surface)
             imageView.isUserInteractionEnabled = true
             imageView.tag = position
             imageView.accessibilityLabel = "고른 사진 \(position + 1) 크게 보기"
@@ -515,7 +518,9 @@ final class PhotoPickerViewController: UIViewController {
                 self.albumButton.configuration?.title = "앨범: " + destination.name
                 self.renderSelection()
             }
-            present(UINavigationController(rootViewController: picker), animated: true)
+            let navigation = UINavigationController(rootViewController: picker)
+            navigation.overrideUserInterfaceStyle = themeMode.interfaceStyle
+            present(navigation, animated: true)
         }
     }
 

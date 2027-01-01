@@ -4,18 +4,10 @@ import UIKit
 import UniformTypeIdentifiers
 
 final class ShareViewController: UIViewController {
-    private let pointColor = UIColor(
-        red: 0,
-        green: 118 / 255,
-        blue: 68 / 255,
-        alpha: 1
-    )
-    private let secondaryColor = UIColor(
-        red: 41 / 255,
-        green: 171 / 255,
-        blue: 135 / 255,
-        alpha: 1
-    )
+    private let themeMode = HanClipThemeStore.sharedSelection
+    private var systemAppearanceRegistration: (any UITraitChangeRegistration)?
+    private var pointColor: UIColor { themeMode.color(\.accent) }
+    private var secondaryColor: UIColor { themeMode.color(\.muted) }
     private let logoStack = UIStackView()
     private let logoImageView = UIImageView()
     private let logoTitleLabel = UILabel()
@@ -39,6 +31,7 @@ final class ShareViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        observeSystemAppearance()
         guard needsPhotoChoice, !didShowPhotoChoice else { return }
         didShowPhotoChoice = true
         let choice = UIAlertController(
@@ -68,12 +61,20 @@ final class ShareViewController: UIViewController {
         choice.addAction(UIAlertAction(title: "취소", style: .cancel) { [weak self] _ in
             self?.extensionContext?.completeRequest(returningItems: nil)
         })
+        choice.overrideUserInterfaceStyle = themeMode.interfaceStyle
         present(choice, animated: true)
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         configureView()
+        applyTheme()
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(hostDidBecomeActive),
+            name: .NSExtensionHostDidBecomeActive,
+            object: nil
+        )
         let attachments = extensionContext?.inputItems
             .compactMap { $0 as? NSExtensionItem }
             .flatMap { $0.attachments ?? [] } ?? []
@@ -88,10 +89,38 @@ final class ShareViewController: UIViewController {
         }
     }
 
+    @objc private func hostDidBecomeActive() {
+        DispatchQueue.main.async { [weak self] in
+            self?.applyTheme()
+        }
+    }
+
+    private func observeSystemAppearance() {
+        guard systemAppearanceRegistration == nil,
+              let windowScene = view.window?.windowScene
+        else { return }
+        systemAppearanceRegistration = windowScene.registerForTraitChanges(
+            [UITraitUserInterfaceStyle.self]
+        ) { [weak self] (_: UIWindowScene, _: UITraitCollection) in
+            self?.applyTheme()
+        }
+        applyTheme()
+    }
+
+    /// 밝기 특성을 테마에 맞춘다. 자동은 호스트 앱이 강제한 외관이 아니라 기기 OS를 따른다.
+    private func applyTheme() {
+        overrideUserInterfaceStyle = themeMode.interfaceStyle
+        presentedViewController?.overrideUserInterfaceStyle = themeMode.interfaceStyle
+        cancelButton.layer.borderColor = HanClipPalette.palette(for: themeMode)
+            .muted
+            .withAlphaComponent(0.32)
+            .cgColor
+    }
+
     private func configureView() {
         let usesAdaptivePadLayout = traitCollection.userInterfaceIdiom == .pad
 
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = themeMode.color(\.background)
 
         logoImageView.image = UIImage(named: "LogoMarkV2")
         logoImageView.contentMode = .scaleAspectFit
@@ -124,13 +153,14 @@ final class ShareViewController: UIViewController {
         statusLabel.text = "공유 파일을 HanClip으로 옮기는 중입니다."
         statusLabel.font = .systemFont(ofSize: 24, weight: .black)
         statusLabel.textAlignment = .center
+        statusLabel.textColor = themeMode.color(\.text)
         statusLabel.numberOfLines = 0
 
         descriptionLabel.text =
             "복사가 끝나면 HanClip에서 바로 새 영화나 기존 영화에 추가할 수 있습니다."
         descriptionLabel.font = .systemFont(ofSize: 15, weight: .semibold)
         descriptionLabel.textAlignment = .center
-        descriptionLabel.textColor = .secondaryLabel
+        descriptionLabel.textColor = secondaryColor
         descriptionLabel.numberOfLines = 0
 
         thumbnailContainer.backgroundColor = secondaryColor.withAlphaComponent(
@@ -348,9 +378,8 @@ final class ShareViewController: UIViewController {
             pointSize: 19,
             weight: .bold
         )
-        configuration.baseForegroundColor = .white
-        configuration.baseBackgroundColor = secondaryColor
-            .withAlphaComponent(0.92)
+        configuration.baseForegroundColor = themeMode.color(\.onAccent)
+        configuration.baseBackgroundColor = pointColor
         configuration.cornerStyle = .capsule
         configuration.contentInsets = NSDirectionalEdgeInsets(
             top: 0,
